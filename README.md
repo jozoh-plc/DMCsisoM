@@ -4,6 +4,14 @@ coming soon ...
 
 Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control (DMC)** algorithm with **multi-instance support** for **Single-Input, Single-Output (SISO)** systems in **B&R Automation Studio 6**.
 
+## Features and Limitations of the Implementation
+
+* **Independent controllers.** Multiple instances do not form a MIMO controller; cross-channel couplings are not taken into account, nor are constraints jointly optimized.
+* **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
+* **Maximum horizons.** The control horizon is limited by the constant `MAX_CTRL` (default `20`); the prediction horizon $P \le 200$ and the model length of `400` samples remain unchanged.
+* **Modified `Types.typ`.** It require usage of provided data types from library.
+* **Performance.** The execution time is a few microseconds higher than that of the original block (DMCsiso); it should be measured on the target platform.
+
 ## Overview
 
 * **Control Type:** SISO (1 manipulated variable, 1 controlled variable per instance)
