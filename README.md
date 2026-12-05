@@ -6,7 +6,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 
 ## Features and Limitations of the Implementation
 
-* **Independent controllers.** Multiple instances do not form a MIMO controller; cross-channel couplings are not taken into account, nor are constraints jointly optimized.
+* **Independent controllers.** Each instance is an independent variable; different instances can have different models, horizons, and limits.
 * **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
 * **Maximum horizons.** The control horizon is limited by the constant `MAX_CTRL` (default `20`); the prediction horizon $P \le 200$ and the model length of `400` samples remain unchanged.
 * **Modified `Types.typ`.** It require usage of provided data types from library.
