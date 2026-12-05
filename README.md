@@ -19,5 +19,6 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 
 ## Related Libraries
 
-* **[DMCsiso](https://github.com)** – Single-Instance SISO DMC library
-* **[DMCmimoM](https://github.com)** – Multi-Instance MIMO DMC library
+* **[DMCsiso](https://github.com/jozoh-plc/DMCsiso)** – Single-Instance SISO DMC library
+* **[DMCmimoM](https://github.com/jozoh-plc/DMCmimoM)** – Multi-Instance MIMO DMC library
+
