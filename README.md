@@ -20,7 +20,7 @@ The general description and usage from **[DMCsiso](https://github.com/jozoh-plc/
 ## Installation
 
 The general description and usage from **[DMCsiso](https://github.com/jozoh-plc/DMCsiso)** also apply to this library, with the following differences and additions:
-**Name of function block**  - "MTMpcSisoMulti" and **used structures** for data types was extended.
+**Name of function block** - $\color{green}{\text{MTMpcSisoMulti}}$ and **used data types** - $\color{green}{\text{MTMpcSisoMultiParameterType}}$.
 
 ## Related Libraries
 
