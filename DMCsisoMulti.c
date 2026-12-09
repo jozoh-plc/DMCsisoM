@@ -127,26 +127,19 @@
 #define MPC_ERR_SOLUTION_CONTAIN_NAN   (-1058004086)   /* 0xC0F0238A NaN v rieseni */
 #define MPC_ERR_SOLUTION_CONTAIN_INF   (-1058004085)   /* 0xC0F0238B Inf v rieseni */
 #define MPC_IS_NAN(v)  ((v) != (v))
-#define MPC_IS_BAD(v)  (((v) != (v)) || ((v) > DBL_MAX) || ((v) < -DBL_MAX))   /* NaN alebo +-Inf */
+#define MPC_IS_BAD(v)  (((v) != (v)) || ((v) > DBL_MAX) || ((v) < -DBL_MAX))   /* NaN or +-Inf */
 
 #define MAX_RESP 400
-#define MAX_HOR  200
+#define MAX_HOR  200			/* max. prediction horizon P */
 #ifndef MAX_CTRL
-#define MAX_CTRL 20            /* max. riadiaci horizont M (pamat Work na instanciu ~140 kB; pre 50 je to ~0.67 MB) */
+#define MAX_CTRL 20            /* max. control horizon M (memory Work per instance ~140 kB; for 50 it is ~0.67 MB) */
 #endif
 #ifndef MAX_ACON
-#define MAX_ACON 10            /* max. pocet bodov horizontu, v ktorych sa kontroluje ActMax / ActMin (pre kazdu hranicu) */
+#define MAX_ACON 10            /* max. steps over horizon ActMax / ActMin (for each limit) */
 #endif
-#define MAX_VAR  (MAX_CTRL + 2)                 /* nezname QP: M prirastkov + 2 slack premenne (ActMax, ActMin) */
-#define MAX_CON  (4 * MAX_CTRL + 2 * MAX_ACON)  /* nerovnosti: 4*M (du/dt, u) + body ActMax a ActMin */
+#define MAX_VAR  (MAX_CTRL + 2)                 
+#define MAX_CON  (4 * MAX_CTRL + 2 * MAX_ACON)  
 
-/* ----------------------------------------------------------------------------------------
-   VIACERO INSTANCII
-   Vsetka pracovna pamat bloku (model, matice H, H^-1, C, E, P, pracovne vektory) je ulozena
-   priamo v premennej instancie (Internal.Work, typ MTMpcSisoMultiWorkType v Types.typ).
-   Funkcia nema ziadny staticky ani globalny stav, preto je bezpecna pre lubovolny pocet instancii
-   aj pre volanie z viacerych taskov.
-   ---------------------------------------------------------------------------------------- */
 typedef MTMpcSisoMultiWorkType MtmpcWork;
 
 #define MPC_CHECK(name, count) typedef char mpc_chk_##name[(sizeof(((struct MTMpcSisoMulti*)0)->Internal.Work.name) == (count) * sizeof(double)) ? 1 : -1]
@@ -166,7 +159,6 @@ MPC_CHECK(k_vec, MAX_CON);
 MPC_CHECK(lambda, MAX_CON);
 MPC_CHECK(aug, MAX_VAR * 2 * MAX_VAR);
 
-/* Inverzia symetrickej pozitivne definitnej matice H (M x M) Gauss-Jordanovou metodou */
 static int invert_matrix(double H[][MAX_VAR], double H_inv[][MAX_VAR], double aug[][2 * MAX_VAR], int M)
 {
 
@@ -223,8 +215,6 @@ static int invert_matrix(double H[][MAX_VAR], double H_inv[][MAX_VAR], double au
 	return 1;
 }
 
-/* Koeficient dynamickej matice: ucinok prirastku c (aplikovaneho vo vzorke c*nm) na vystup vo vzorke r+1.
-   OutSamplesMerge nm >= 1: volne prirastky su len vo vzorkach 0, nm, 2*nm, ... (medzi nimi je zasah konstantny). */
 static double a_coef(const double* g, int r, int c, int nm)
 {
 	int lag = r - c * nm + 1;
@@ -233,9 +223,6 @@ static double a_coef(const double* g, int r, int c, int nm)
 	return g[lag];
 }
 
-/* Rozlozenie obmedzeni vystupu: cu/cl = je aktivna horna/dolna hranica, npts = pocet kontrolovanych bodov.
-   Obmedzenia vystupu su aktivne len ak je Parameter.ActConstraintEnable = TRUE (prenasa sa pri Update, hodnoty
-   ActMax a ActMin sa potom pouzivaju obe). Hranica s |hodnota| >= 1e29 sa nepouzije (jednostranne obmedzenie). */
 static void out_layout(const MTMpcSisoMultiParameterType* p, int P, int* cu, int* cl, int* npts)
 {
 	*cu = 0; *cl = 0; *npts = 0;
@@ -246,8 +233,6 @@ static void out_layout(const MTMpcSisoMultiParameterType* p, int P, int* cu, int
 	if (*cu || *cl) *npts = (P < MAX_ACON) ? P : MAX_ACON;
 }
 
-/* Index kontrolovaneho bodu t (0..npts-1) -> krok predikcie j = 1..P: rovnomerne rozlozene body,
-   prvy je j = 1 a posledny j = P (ak je bodov menej nez P) */
 static int out_point(int P, int npts, int t)
 {
 	if (npts >= P) return t + 1;
@@ -255,41 +240,30 @@ static int out_point(int P, int npts, int t)
 	return 1 + (int)(((long)t * (P - 1)) / (npts - 1));
 }
 
-/* Vaha slack premennej: ActSlackWeight, ak je > 0, inak 1000 * (Q + R) * P */
 static double out_slack_weight(const MTMpcSisoMultiParameterType* p, int P)
 {
 	if (p->ActSlackWeight > 0.0) return p->ActSlackWeight;
 	return 1000.0 * (p->WeightError + p->OutMoveSuppression) * (double)P;
 }
 
-/* Volba riesica QP: 1 = dualna metoda aktivnej mnoziny (Goldfarb-Idnani, presna), 0 = Hildrethova iteracia */
 #ifndef MPC_QP_GI
 #define MPC_QP_GI 1
 #endif
 
 #if MPC_QP_GI
-/* Dualna metoda aktivnej mnoziny (princip Goldfarb-Idnani) v tvare so Schurovym doplnkom.
-   Riesi dualnu ulohu  min 1/2 lam' P lam + lam' d,  lam >= 0   (P = C H^-1 C', d = gamma + C H^-1 q = gamma - C x_unc),
-   cize pôvodnu QP  min 1/2 x'Hx + q'x  pri  C x <= gamma.  Slack obmedzenia s = d + P lam >= 0.
-   Algoritmus: lam = 0, aktivna mnozina A prazdna. Opakuj: vyber najviac porusene obmedzenie p (s_p < 0);
-   dualnym krokom (r = P_AA^-1 P_Ap, w = P_pp - P_pA r) zvysuj lam_p a zaroven upravuj lam_A tak, aby ostali aktivne
-   obmedzenia splnene s rovnoscou; krok je obmedzeny buď splnenim p (t2 = -s_p / w -> p sa prida do A),
-   alebo vynulovanim niektoreho lam_k (t1 -> k sa z A vyradi). Inverzia P_AA sa udrzuje rank-1 aktualizaciami.
-   Zavislé obmedzenie (w ~ 0) sa nikdy nepridava (je mozny len dualny krok).
-   Vystup: lam[0..n-1] (0 pre neaktivne). Navrat: pocet krokov (>= 0), alebo zaporne cislo pri poruche. */
 static int qp_dual_active_set(double (*Pd)[MAX_CON], const double* d, int n, int vmax, double* lam)
 {
-double Ai[MAX_VAR][MAX_VAR];      /* inverzia P_AA (q x q) */
+double Ai[MAX_VAR][MAX_VAR];      
 double r[MAX_VAR], b[MAX_VAR];
-int act[MAX_VAR];                 /* indexy aktivnych obmedzeni */
+int act[MAX_VAR];                 
 char inA[MAX_CON];
 int q = 0, iters = 0;
-int cap = 20 * vmax + 50;         /* ochrana proti cyklenju */
+int cap = 20 * vmax + 50;         
 
 for (int i = 0; i < n; ++i) { lam[i] = 0.0; inA[i] = 0; }
 
 	for (;;) {
-		/* najviac porusene neaktivne obmedzenie: s_i = d_i + sum_{j in A} P_ij lam_j */
+		
 int p = -1;
 double sp = 0.0;
 for (int i = 0; i < n; ++i) {
@@ -298,7 +272,7 @@ double s = d[i];
 for (int k = 0; k < q; ++k) s += Pd[i][act[k]] * lam[act[k]];
 			if (s < -1e-9 * (1.0 + fabs(d[i])) && s < sp) { sp = s; p = i; }
 		}
-if (p < 0) return iters;                       /* vsetky obmedzenia splnene -> optimum */
+if (p < 0) return iters;                      
 
 double lam_p = 0.0;
 		for (;;) {
@@ -312,8 +286,8 @@ r[k] = s;
 double w = Pd[p][p];
 for (int k = 0; k < q; ++k) w -= r[k] * b[k];
 
-double t2 = (w > 1e-12 * Pd[p][p]) ? (-sp / w) : DBL_MAX;   /* plny krok: s_p -> 0 */
-double t1 = DBL_MAX;                                        /* dualny krok: niektore lam_k -> 0 */
+double t2 = (w > 1e-12 * Pd[p][p]) ? (-sp / w) : DBL_MAX;   
+double t1 = DBL_MAX;                                        
 int kmin = -1;
 for (int k = 0; k < q; ++k) {
 if (r[k] > 1e-12) {
@@ -322,7 +296,7 @@ if (tk < t1) { t1 = tk; kmin = k; }
 				}
 			}
 double t = (t2 < t1) ? t2 : t1;
-			if (t >= DBL_MAX) return -2;               /* uloha nema riesenie (obmedzenia protirecia) */
+			if (t >= DBL_MAX) return -2;              
 
 for (int k = 0; k < q; ++k) {
 lam[act[k]] -= t * r[k];
@@ -331,7 +305,7 @@ if (lam[act[k]] < 0.0) lam[act[k]] = 0.0;
 lam_p += t;
 sp += t * w;
 
-			if (t2 <= t1) {                            /* p sa pridava do aktivnej mnoziny */
+			if (t2 <= t1) {                            
 				if (q >= vmax) return -3;
 double iw = 1.0 / w;
 for (int i = 0; i < q; ++i)
@@ -340,7 +314,7 @@ for (int i = 0; i < q; ++i) { Ai[i][q] = -r[i] * iw; Ai[q][i] = -r[i] * iw; }
 Ai[q][q] = iw;
 act[q] = p; inA[p] = 1; lam[p] = lam_p; ++q;
 				break;
-			} else {                                   /* vyradenie obmedzenia kmin z aktivnej mnoziny */
+			} else {                                   
 int k0 = kmin;
 lam[act[k0]] = 0.0; inA[act[k0]] = 0;
 double akk = Ai[k0][k0];
@@ -351,7 +325,7 @@ for (int j = 0; j < q; ++j) {
 Ai[i][j] -= Ai[i][k0] * Ai[k0][j] / akk;
 					}
 				}
-for (int i = 0, ii = 0; i < q; ++i) {  /* odstranenie riadku a stlpca k0 */
+for (int i = 0, ii = 0; i < q; ++i) {  
 					if (i == k0) continue;
 for (int j = 0, jj = 0; j < q; ++j) {
 						if (j == k0) continue;
@@ -367,12 +341,10 @@ for (int i = k0; i < q - 1; ++i) act[i] = act[i + 1];
 }
 #endif
 
-/* DMC Multi instance implementation s Hildrethovym dualnym QP riesicom */
 void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 {
-	MtmpcWork* W = &inst->Internal.Work;   /* pracovna pamat tejto instancie */
+	MtmpcWork* W = &inst->Internal.Work;   
 
-	/* 1. Reset pri Enable = FALSE */
 	if (!inst->Enable) {
 		inst->Active = 0;
 		inst->Error = 0;
@@ -381,7 +353,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		inst->Out = 0.0;
 		inst->Slack = 0.0;
 		inst->ConditionNr = 0.0;
-		if (inst->Internal.Bootkey == 1) {          /* vynulovanie len raz po vypnuti (Internal je velky) */
+		if (inst->Internal.Bootkey == 1) {          
 			memset(&inst->Internal, 0, sizeof(inst->Internal));
 			memset(inst->OutPredicted, 0, sizeof(inst->OutPredicted));
 			memset(inst->ActPredicted, 0, sizeof(inst->ActPredicted));
@@ -389,16 +361,13 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		return;
 	}
 
-	/* Kontrola platnosti vstupnych smernikov */
 	if (inst->SetValue == 0 || inst->Parameter.OutRespAct0 == 0) {
 		inst->Error = 1;
 		inst->Active = 0;
-		inst->StatusID = MPC_ERR_FALSE_INTERFACE_ALLOC;   /* nulovy smernik */
+		inst->StatusID = MPC_ERR_FALSE_INTERFACE_ALLOC;  
 		return;
 	}
 
-	/* Kontrola platnosti parametrov (OutRespAct0 musi mat min. 400 prvkov,
-	   DistRespAct0 tiez, ak je DisturbanceEnable = TRUE) */
 	if (inst->Parameter.WeightError < 0.0 || inst->Parameter.OutMoveSuppression < 0.0 ||
 		(inst->Parameter.WeightError == 0.0 && inst->Parameter.OutMoveSuppression == 0.0) ||
 		inst->Parameter.OutMin >= inst->Parameter.OutMax ||
@@ -408,11 +377,10 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	inst->Parameter.ActMax <= inst->Parameter.ActMin)) {
 		inst->Error = 1;
 		inst->Active = 0;
-		inst->StatusID = MPC_ERR_FALSE_INTERFACE_ALLOC;   /* neplatne parametre */
+		inst->StatusID = MPC_ERR_FALSE_INTERFACE_ALLOC;   
 		return;
 	}
 
-	/* Kontrola NaN / Inf na vstupoch */
 	if (MPC_IS_BAD(inst->ActValue) || MPC_IS_BAD(inst->OutReference) || MPC_IS_BAD(inst->SetValue[0]) ||
 	(inst->DisturbanceEnable && MPC_IS_BAD(inst->ActDisturbance))) {
 		inst->Error = 1;
@@ -436,7 +404,6 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	double* k_vec     = W->k_vec;
 	double* lambda    = W->lambda;
 
-	/* 2. Inicializacia a aktualizacia parametrov (Bootkey != 1 alebo nabezna hrana Update) */
 	BOOL update_edge = (inst->Update && !inst->Internal.UpdateOld);
 	inst->Internal.UpdateOld = inst->Update;
 
@@ -450,7 +417,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			inst->BasicAdjustment.ControlHorizon = inst->BasicAdjustment.PredictionHorizon;
 		}
 		if (inst->BasicAdjustment.ControlHorizon > MAX_CTRL) inst->BasicAdjustment.ControlHorizon = MAX_CTRL;
-		/* OutSamplesMerge: volne prirastky su vo vzorkach 0, n, 2n, ...; posledny musi byt v horizonte P (0 sa berie ako 1) */
+		
 		if (inst->BasicAdjustment.OutSamplesMerge == 0) inst->BasicAdjustment.OutSamplesMerge = 1;
 		{
 			UINT Mmax = (UINT)((inst->BasicAdjustment.PredictionHorizon - 1) / inst->BasicAdjustment.OutSamplesMerge + 1);
@@ -464,15 +431,15 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		double Q = inst->BasicAdjustment.WeightError;
 		double R = inst->BasicAdjustment.OutMoveSuppression;
 
-		/* Obmedzenia vystupu: pocet slack premennych ns = cu + cl, pocet neznamych V = M + ns */
+		
 		int cu, cl, npts;
 		out_layout(&inst->BasicAdjustment, P, &cu, &cl, &npts);
 		int ns = cu + cl;
 		int V  = M + ns;
-		int su = M;            /* stlpec slack premennej pre ActMax */
-		int sl = M + cu;       /* stlpec slack premennej pre ActMin */
+		int su = M;            
+		int sl = M + cu;       
 
-		/* Priprava prechodovej charakteristiky g[0..399] */
+		
 		double* resp_in = inst->BasicAdjustment.OutRespAct0;
 		if (inst->BasicAdjustment.FIRModel) {
 			double acc = 0.0;
@@ -484,7 +451,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			memcpy(g, resp_in, MAX_RESP * sizeof(double));
 		}
 
-		/* Zostavenie Hesianu H = 2 * (A^T * Q * A + R * I), A[r][i] = g[r - i*nm + 1] pre r >= i*nm */
+		
 		memset(W->H, 0, sizeof(W->H));
 		for (int i = 0; i < M; ++i) {
 			for (int j = i; j < M; ++j) {
@@ -497,18 +464,18 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 				H[j][i] = val;
 			}
 		}
-		/* slack premenne: kvadraticka pokuta ActSlackWeight * eps^2 (H[eps][eps] = 2 * vaha) */
+		
 		if (ns > 0) {
 			double Ws = out_slack_weight(&inst->BasicAdjustment, P);
 			if (cu) H[su][su] = 2.0 * Ws;
 			if (cl) H[sl][sl] = 2.0 * Ws;
 		}
 
-		/* Vypocet inverznej matice H_inv (V x V) */
+		
 		if (!invert_matrix(H, H_inv, (double (*)[2 * MAX_VAR])W->aug, V)) {
 			inst->Error = 1;
 			inst->Active = 0;
-			inst->StatusID = MPC_ERR_PROBLEM_INFEASIBLE;   /* singularny Hessian (skuste zvysit OutMoveSuppression) */
+			inst->StatusID = MPC_ERR_PROBLEM_INFEASIBLE;   
 			return;
 		}
 
@@ -530,7 +497,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			}
 		}
 		for (int t = 0; t < npts; ++t) {
-			int r = out_point(P, npts, t) - 1;          /* 0-based riadok dynamickej matice */
+			int r = out_point(P, npts, t) - 1;          
 			if (cu) {
 				int row = 4 * M + t;
 				for (int i = 0; i < M; ++i) M_con[row][i] = a_coef(g, r, i, nm);
@@ -554,7 +521,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			}
 		}
 
-		/* Predpocet dualnej matice P_dual = E_mat * M_con^T */
+		
 		for (int r = 0; r < n_con; ++r) {
 			for (int c = r; c < n_con; ++c) {
 				double sum = 0.0;
@@ -566,7 +533,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			}
 		}
 
-		//inicializácia  po reštarte
+		
 		memset(W->lambda, 0, sizeof(W->lambda));
 		inst->Internal.CycleCount = inst->BasicAdjustment.CycleFactor;
 		inst->Internal.OutOld = inst->OutReference;
@@ -584,7 +551,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	inst->Error = 0;
 	inst->StatusID = 0;
 
-	/* 3. Casovanie vzorkovania regulatora pomocou CycleFactor */
+	
 	if (inst->Internal.CycleCount < inst->BasicAdjustment.CycleFactor) {
 		inst->Internal.CycleCount++;
 		return;
@@ -597,8 +564,8 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	double Q = inst->BasicAdjustment.WeightError;
 	int cu, cl, npts;
 	out_layout(&inst->BasicAdjustment, P, &cu, &cl, &npts);
-	int V = M + cu + cl;                     /* pocet neznamych QP (M prirastkov + slack premenne) */
-	int n_con = 4 * M + (cu + cl) * npts;    /* pocet nerovnosti */
+	int V = M + cu + cl;                     
+	int n_con = 4 * M + (cu + cl) * npts;    
 
 	/* 4. Aktualizacia odozvy z OutRespAct0 a DistRespAct0 */
 	double* resp_in = inst->BasicAdjustment.OutRespAct0;
@@ -626,7 +593,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		}
 	}
 
-	/* Bumpless tracking */
+	
 	if (fabs(inst->Out - inst->OutReference) > 1e-6) {
 		inst->Internal.OutDeltaScdOld[0] += inst->OutReference - inst->Out;
 		inst->Internal.OutOld = inst->OutReference;
@@ -649,7 +616,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	double d_k = inst->ActValue - y_model;
 	(void)d_k;
 
-	/* 6. Vypocet volnej odozvy y_free[0..P-1] a odchylky od trajektorie SetValue */
+	
 	double* w_traj = inst->SetValue;
 	double* d_traj = inst->SetDisturbance;
 
@@ -680,7 +647,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		err_free[j - 1] = yf - w_traj[j - 1];
 	}
 
-	/* 7. Vypocet gradientu q = 2 * Q * A^T * err_free (A[k][i] = g[k - i*nm + 1]); slack premenne nemaju linearny clen */
+	
 	for (int i = 0; i < M; ++i) {
 		double sum_q = 0.0;
 		for (int k = i * nm; k < P; ++k) {
@@ -690,8 +657,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	}
 	for (int i = M; i < V; ++i) q[i] = 0.0;
 
-	/* 8. Riesenie QP ulohy Hildrethovou dualnou metodou */
-	/* Najprv vypocitame neobmedzene optimum: dU_unc = -H_inv * q */
+	
 	double dU_unc[MAX_VAR];
 	for (int i = 0; i < V; ++i) {
 		double sum = 0.0;
@@ -701,8 +667,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		dU_unc[i] = -sum;
 	}
 
-	/* Aktualizacia vektora pravej strany obmedzeni gamma */
-	/* Zasah sa pred riesenim zrezava na limity (OutReference mimo limitov nesmie robit ulohu neriesitelnou) */
+	
 	double u_prev = inst->Internal.OutOld;
 	if (u_prev > inst->BasicAdjustment.OutMax) u_prev = inst->BasicAdjustment.OutMax;
 	if (u_prev < inst->BasicAdjustment.OutMin) u_prev = inst->BasicAdjustment.OutMin;
@@ -713,14 +678,14 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		gamma_vec[2 * M + i] = inst->BasicAdjustment.OutMax - u_prev;
 		gamma_vec[3 * M + i] = u_prev - inst->BasicAdjustment.OutMin;
 	}
-	/* obmedzenia vystupu: pravé strany zavisia od aktualnej volnej odozvy f_j */
+	
 	for (int t = 0; t < npts; ++t) {
 		double fj = y_free[out_point(P, npts, t) - 1];
 		if (cu) gamma_vec[4 * M + t] = inst->BasicAdjustment.ActMax - fj;
 		if (cl) gamma_vec[4 * M + cu * npts + t] = fj - inst->BasicAdjustment.ActMin;
 	}
 
-	/* Vypocet k_vec = gamma + E_mat * q (= gamma - M_con * dU_unc) a kontrola porusenia obmedzeni */
+	
 	int violated = 0;
 	for (int r = 0; r < n_con; ++r) {
 		double sum = 0.0;
@@ -734,28 +699,28 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	}
 
 	if (!violated) {
-		/* Neobmedzene riesenie splna vsetky limity -> okamzity presny vysledok bez iteracii */
+		
 		memcpy(x, dU_unc, V * sizeof(double));
 		memset(lambda, 0, n_con * sizeof(double));
 		inst->Internal.Iter = 0;
 		inst->Internal.ConstrViol = 0.0;
 	} else {
-		/* Iterativne hladanie Lagrangeovych multiplikatorov lambda >= 0 */
+		
 		int iter = 0;
 		int solved = 0;
 #if MPC_QP_GI
-		/* Dualna metoda aktivnej mnoziny (Goldfarb-Idnani): presne riesenie v konecnom pocte krokov */
+		
 		iter = qp_dual_active_set(P_dual, k_vec, n_con, V, lambda);
 		if (iter >= 0) {
 		solved = 1;
-		} else {                                  /* zriedkava numericka porucha -> zaloha: Hildrethova iteracia */
+		} else {                                  
 		memset(lambda, 0, n_con * sizeof(double));
 		iter = 0;
 		}
 #endif
 		if (!solved) {
-			/* Hildrethova iteracia (suradnicovy zostup) */
-			int max_sweeps = (cu || cl) ? 150 : 120;  //60; zmenená na 120   /* obmedzenia vystupu su silne previazane -> viac priechodov */
+			
+			int max_sweeps = (cu || cl) ? 150 : 120;  
 			for (iter = 0; iter < max_sweeps; ++iter) {
 				double max_diff = 0.0;
 				for (int i = 0; i < n_con; ++i) {
@@ -782,7 +747,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		}
 		inst->Internal.Iter = (UDINT)iter;
 
-		/* Rekonstrukcia optimalneho dU = dU_unc - H_inv * M_con^T * lambda (= dU_unc - E_mat^T * lambda) */
+		
 		for (int i = 0; i < V; ++i) {
 			double corr = 0.0;
 			for (int r = 0; r < n_con; ++r) {
@@ -793,8 +758,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 			x[i] = dU_unc[i] - corr;
 		}
 
-		/* Diagnostika: max. porusenie obmedzeni C*x - gamma pred projekciou (0 = riesenie je pripustne).
-		   Ak je zretelne > 0, Hildrethova iteracia neskonvergovala (Iter sam o chybe nehovori). */
+		
 		double cviol = 0.0;
 		for (int r = 0; r < n_con; ++r) {
 			double s = -gamma_vec[r];
@@ -804,7 +768,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		inst->Internal.ConstrViol = cviol;
 	}
 	
-	/* Kontrola riesenia: NaN / Inf -> zasah sa nemeni (ostava posledna platna hodnota Out) a warm start sa zahodi */
+	
 	for (int i = 0; i < V; ++i) {
 		if (MPC_IS_BAD(x[i])) {
 			memset(lambda, 0, sizeof(W->lambda));
@@ -815,7 +779,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		}
 	}
 
-	//projekcia
+	
 	double cum = 0.0;
 	for (int i = 0; i < M; ++i) {
 		if (x[i] >  inst->BasicAdjustment.OutDeltaMax) x[i] =  inst->BasicAdjustment.OutDeltaMax;
@@ -827,14 +791,14 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 
 	memcpy(inst->Internal.OutDeltaOpt, x, M * sizeof(double));
 
-	/* 9. Vypocet noveho akcneho zasahu u(k) a naplnenie predikovanych poli */
+	
 	double du_now = x[0];
 	inst->Internal.OutOld += du_now;
 	inst->Out = inst->Internal.OutOld;
 
 	double u_pred_acc = inst->Internal.OutOld;
 	for (int j = 0; j < MAX_HOR; ++j) {
-		if (j > 0 && (j % nm) == 0 && (j / nm) < M) {      /* dalsi volny prirastok vo vzorke c*nm */
+		if (j > 0 && (j % nm) == 0 && (j / nm) < M) {      
 			u_pred_acc += x[j / nm];
 		}
 		inst->OutPredicted[j] = u_pred_acc;
@@ -850,7 +814,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 		}
 	}
 
-	/* Slack: najvacsie predikovane porusenie ActMax / ActMin na horizonte P (0 = obmedzenia dodrzane) */
+	
 	double viol = 0.0;
 	if (cu || cl) {
 		for (int j = 0; j < P; ++j) {
@@ -860,7 +824,7 @@ void MTMpcSisoMulti(struct MTMpcSisoMulti* inst)
 	}
 	inst->Slack = viol;
 
-	/* 10. Posun historie prirastkov akcneho zasahu a meranej poruchy */
+	
 	inst->Internal.OutDeltaScdOld[199] += inst->Internal.OutDeltaScdOld[198];
 	for (int i = 198; i > 0; --i) {
 		inst->Internal.OutDeltaScdOld[i] = inst->Internal.OutDeltaScdOld[i - 1];
