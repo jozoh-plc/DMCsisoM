@@ -28,9 +28,9 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 ## Using the Library
 Implementation in ANSI C.
 
-### Adding the Library to a Project
+### Adding a library to a project and using it in a program
 
-The folder of the library `DMCsiso` is copied to the project (*Logical View*, node **Libraries**) or added via **Add Object / Import Existing Object**. In the source file of the ANSI C task, `#include <DMCsiso.h>` is added (unless the development environment inserts it automatically). 
+The folder of the library `DMCsisoM` is copied to the project (*Logical View*, node **Libraries**) or added via **Add Object / Import Existing Object**. In the source file of the ANSI C task, `#include <DMCsisoM.h>` is added (unless the development environment inserts it automatically). 
 
 The instance of the block and the arrays for the model and the reference trajectory are declared in the variable file (`Variables.var`), for example:
 
