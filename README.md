@@ -11,7 +11,6 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 * **Architecture:** Multiple-instance (not restricted)
 * **QP solver:**  Quadratic Programming (QP) with constraints imposed. Two independent solver methods are used as fallback: If the first fails numerically, a second iterative one is used.
 * **Target Platform:** B&R Automation Studio 6
-* **Compatibility:** Automation Studio 6.
 *  **Programming language:** ANSI C, CPP
 
 ## Installation
