@@ -146,10 +146,6 @@
    priamo v premennej instancie (Internal.Work, typ MTMpcSisoMultiWorkType v Types.typ).
    Funkcia nema ziadny staticky ani globalny stav, preto je bezpecna pre lubovolny pocet instancii
    aj pre volanie z viacerych taskov.
-
-   POZOR: rozmery poli v Types.typ (MTMpcSisoMultiWorkType) musia zodpovedat konstantam nizsie.
-   Pri zmene MAX_CTRL alebo MAX_ACON treba upravit aj Types.typ - nezhodu zachyti MPC_CHECK pri preklade.
-   Rozmery: MAX_VAR = MAX_CTRL + 2, MAX_CON = 4*MAX_CTRL + 2*MAX_ACON.
    ---------------------------------------------------------------------------------------- */
 typedef MTMpcSisoMultiWorkType MtmpcWork;
 
