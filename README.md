@@ -247,8 +247,14 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 * **Solver Convergence:** Failure of the QP to converge is **not** reported as an error, as output clamping always keeps the control action within limits. Solution quality can be monitored via `Internal.ConstrViol` and `Internal.Iter`.
 
 
-## Limitations of the Implementation
+## Features and Limitations of the Implementation
 
+* **Independent controllers.** Each instance is an independent variable; different instances can have different models, horizons, and limits.
+* **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
+* **Maximum horizons.** The control horizon is limited by the constant `MAX_CTRL` (default `20`); the prediction horizon $P \le 200$ and the model length of `400` samples remain unchanged.
+* **Library name.** It require usage of provided library $\color{green}{\textbf{DMCsisoM}}$.
+* **Modified `Types.typ`.** It require usage of provided data types from library.
+* **Performance.** The execution time is a few microseconds higher than that of the original block (DMCsiso); it should be measured on the target platform (Online -> Profiler).
 
 
 ## Related Libraries
