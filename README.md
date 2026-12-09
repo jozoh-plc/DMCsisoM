@@ -8,7 +8,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 * **MPC Algorithm Type:** Dynamic Matrix Control - DMC
 * **Cost functon:**  $$J(\mathbf{x}) = Q \sum_{j=1}^{P} \left[ \hat{y}(k+j \mid k) - w(k+j) \right]^2 + R \sum_{i=0}^{M-1} \Delta u(k+i)^2$$
 * **Control Type:** SISO (1 manipulated variable, 1 controlled variable)
-* **Architecture:** Single-instance (designed for standalone control loops)
+* **Architecture:** Multiple-instance (not restricted)
 * **QP solver:**  Quadratic Programming (QP) with constraints imposed. Two independent solver methods are used as fallback: If the first fails numerically, a second iterative one is used.
 * **Target Platform:** B&R Automation Studio 6
 * **Compatibility:** Based on the `MTMpcSisoLite` structure of the **Expert Controller Design** library, usable for projects converted to AS6.
@@ -124,7 +124,6 @@ Appendix A contains a complete example of the task. The essential part of the pr
 ```c
 void _INIT ProgramInit(void)
 {
-	
 	/* Nastavenie parametrov MPC a úvodná inicializácia matíc regulátora */
 	mpc02.Enable = 1; /* povolenie funkčného bloku */
 	mpc02.Update = 1; /* povoliť žiadosť o aktualizáciu matíc*/
@@ -137,8 +136,6 @@ void _INIT ProgramInit(void)
 	
 	mpc02.Parameter.OutRespAct0 = f0y; /* link na model dynamiky (prechodová charakteristika) */
 	mpc02.Parameter.DistRespAct0 = f0z; /* link na model dynamiky rušenia(prechodová charakteristika) */
-
-
 
 	mpc02.Parameter.CycleFactor = 1;           /* celé číslo, 1 = regulátor beží v rovnakej cyklickej triede, v akej bola nameraná PCH */
 	mpc02.Parameter.OutSamplesMerge = 1; 	/* 1 = nezlučovať vzorky v riadiacom horizonte */
@@ -189,15 +186,11 @@ void _CYCLIC ProgramCyclic(void)
 	u = mpc02.Out;
 
 
-
 	/* simulated process */
 	y = a * y + b * u;
 
-
 	
-	
-	
-	/* Sledovanie kvality riesenia QP: porusenie obmedzeni po Hildrethovej iteracii */
+	/* Sledovanie kvality riesenia QP: porusenie obmedzeni po iteracii */
 #define VIOL_TOL 1e-3   /* tolerancia porusenia obmedzeni - nastav podla mierky u a y */
 
 	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: iteracia neskonvergovala */
@@ -252,8 +245,8 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
   4. `NaN` / `Inf` in the QP solution (`-1058004086` / `-1058004085`)
 * **Disturbance Model Pointer:** `DistRespAct0` is not checked for `0`—if set to `0`, disturbance compensation is not used. When `DisturbanceEnable = TRUE`, it must point to an array with at least 400 elements.
 * **Horizon Clamping:** Out-of-range horizons do not trigger an error; the block automatically clamps them (`P` to `1 .. MAX_HOR`, `M` to `1 .. MAX_CTRL`, and `M <= P`). The actual applied values can be inspected in `inst.BasicAdjustment`. *(Difference vs. standard B&R: B&R strictly requires `R > 0`.)*
-* **Solver Convergence:** Failure of the Hildreth fallback iteration to converge is **not** reported as an error, as output clamping always keeps the control action within limits. Solution quality can be monitored via `Internal.ConstrViol` and `Internal.Iter`.
-* **Unused B&R Codes:** Standard B&R status codes `-1058004100 .. -1058004097`, `-1058004094`, `-1058004093 .. -1058004089`, and `-1058004087` are not used in this library (memory allocation is static and a custom QP solver is implemented).
+* **Solver Convergence:** Failure of the QP to converge is **not** reported as an error, as output clamping always keeps the control action within limits. Solution quality can be monitored via `Internal.ConstrViol` and `Internal.Iter`.
+
 
 ## Limitations of the Implementation
 
