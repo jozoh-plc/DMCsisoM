@@ -252,7 +252,7 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 * **Independent controllers.** Each instance is an independent variable; different instances can have different models, horizons, and limits.
 * **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
 * **Maximum horizons.** The control horizon is limited by the constant `MAX_CTRL` (default `20`); the prediction horizon $P \le 200$ and the model length of `400` samples remain unchanged.
-* **Performance.** The algorithm is very fast and precize; Measured execution time on the target platform is 30μs (Online -> Profiler).
+* **Performance.** The algorithm is very fast and precize; Measured execution time on the target platform is 30μs (Online -> Profiler) for basic settings (P=30, M=5, R=0,8, Q=0,5).
 
 
 ## Related Libraries
