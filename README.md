@@ -118,7 +118,7 @@ Fig. 1 compares the two modes of specifying the reference with the basic setting
 
 ### Complete Calling Example
 
-Appendix A contains a complete example of the task. The essential part of the program:
+Appendix A contains a complete example of the task. The essential part of the Main program:
 
 ```c
 void _INIT ProgramInit(void)
