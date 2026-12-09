@@ -13,29 +13,30 @@ TYPE
 		OutMin : LREAL; (*Lower limit of manipulated variable*)
 		OutDeltaMax : LREAL; (*Upper limit of manipulated variable rate*)
 		OutDeltaMin : LREAL; (*Lower limit of manipulated variable rate*)
-		ActMax : LREAL; (*Upper limit of controlled variable*)
-		ActMin : LREAL; (*Lower limit of controlled variable*)
-		ActSlackWeight : LREAL; (*Weighting factor of slack variable for controlled variable*)
+		ActConstraintEnable : BOOL; (*TRUE = activate soft constraints of controlled variable ActMin/ActMax (applied by Update)*)
+		ActMax : LREAL; (*Upper limit of controlled variable - soft constraints*)
+		ActMin : LREAL; (*Lower limit of controlled variable - soft constraints*)
+		ActSlackWeight : LREAL; (*Weighting factor of slack variable for controlled variable (soft constraints ActMin ActMax). Ak je 0, použije sa 1000·(Q+R)·P, väčšia hodnota znamená tvrdšie obmedzenie *)
 		OutSlackWeight : LREAL; (*Weighting factor of slack variable for manipulated variable*)
 		FIRModel : BOOL; (*Use finite impulse response model instead of step response model*)
 	END_STRUCT;
-	MTMpcSisoMultiWorkType : 	STRUCT  (*Variables for Multi instace*)
-		g : ARRAY[0..399]OF LREAL;
-		gd : ARRAY[0..399]OF LREAL;
-		y_free : ARRAY[0..199]OF LREAL;
-		err_free : ARRAY[0..199]OF LREAL;
-		q : ARRAY[0..19]OF LREAL;
-		x : ARRAY[0..19]OF LREAL;
-		H : ARRAY[0..399]OF LREAL;
-		H_inv : ARRAY[0..399]OF LREAL;
-		M_con : ARRAY[0..1599]OF LREAL;
-		E_mat : ARRAY[0..1599]OF LREAL;
-		P_dual : ARRAY[0..6399]OF LREAL;
-		gamma_vec : ARRAY[0..79]OF LREAL;
-		k_vec : ARRAY[0..79]OF LREAL;
-		lambda : ARRAY[0..79]OF LREAL;
-		aug : ARRAY[0..799]OF LREAL;
-		matrices_ready : DINT;
+	MTMpcSisoMultiWorkType : 	STRUCT  (*Working memory of one instance (QP solver matrices). Array sizes match MAX_CTRL = 20, MAX_ACON = 10 in DMCsisoMulti.c: V = MAX_CTRL + 2, MAX_CON = 4*MAX_CTRL + 2*MAX_ACON*)
+		g : ARRAY[0..399]OF LREAL; (*Step response model of the process, g[n] = s_n, n = 0..399; built from OutRespAct0 each cycle*)
+		gd : ARRAY[0..399]OF LREAL; (*Step response model of the measured disturbance; used only if DisturbanceEnable = TRUE*)
+		y_free : ARRAY[0..199]OF LREAL; (*Free response f_j of the output over the prediction horizon, j = 1..P (index j-1)*)
+		err_free : ARRAY[0..199]OF LREAL; (*Deviation of the free response from the reference, f_j - w(k+j), j = 1..P (index j-1)*)
+		q : ARRAY[0..21]OF LREAL; (*Gradient vector of the QP cost, V = MAX_CTRL + 2 elements; slack entries are 0*)
+		x : ARRAY[0..21]OF LREAL; (*QP solution: increments dU(0..M-1) followed by the slack variables (V elements)*)
+		H : ARRAY[0..483]OF LREAL; (*QP Hessian matrix, V x V, row-major; computed at Update*)
+		H_inv : ARRAY[0..483]OF LREAL; (*Inverse of the Hessian, V x V, row-major; computed at Update*)
+		M_con : ARRAY[0..2199]OF LREAL; (*Constraint matrix C (rate, amplitude and output-limit rows), n_con x V, row-major; computed at Update*)
+		E_mat : ARRAY[0..2199]OF LREAL; (*Matrix E = C * H_inv, n_con x V, row-major; computed at Update*)
+		P_dual : ARRAY[0..9999]OF LREAL; (*Dual matrix P = C * H_inv * C^T, n_con x n_con, row length MAX_CON; computed at Update*)
+		gamma_vec : ARRAY[0..99]OF LREAL; (*Right-hand side gamma of the constraints C * dU <= gamma, n_con elements; updated every cycle*)
+		k_vec : ARRAY[0..99]OF LREAL; (*Dual vector d = gamma + E * q, n_con elements; updated every cycle*)
+		lambda : ARRAY[0..99]OF LREAL; (*Lagrange multipliers of Hildreth's method, n_con elements; kept between cycles (warm start)*)
+		aug : ARRAY[0..967]OF LREAL; (*Scratch matrix for Gauss-Jordan inversion of the Hessian, V x 2V, row-major*)
+		matrices_ready : DINT; (*1 = H_inv, M_con, E_mat and P_dual are valid; 0 = recomputed at the next call*)
 	END_STRUCT;
 	MTMpcSisoMultiInternalType : 	STRUCT  (*Internal data of MTMpcSisoLite*)
 		CycleTime : LREAL; (*Task cycle time*)
@@ -49,8 +50,9 @@ TYPE
 		OutDeltaOpt : ARRAY[0..200]OF LREAL; (*Optimal change of manipulated variable*)
 		OutDeltaScdOld : ARRAY[0..199]OF LREAL; (*Past changes of manipulated variable*)
 		DistDeltaScdOld : ARRAY[0..199]OF LREAL; (*Past changes of disturbance variable*)
-		Iter : UDINT; (*Number of iterations*)
+		Iter : UDINT; (*Number of QP solver steps in the last cycle (active-set steps; Hildreth sweeps if fallback), 0 = unconstrained solution*)
+		ConstrViol : LREAL; (*Max. violation of QP constraints C*x-gamma before projection (0 = OK)*)
 		Bootkey : USINT; (*Bootkey*)
-		Work : MTMpcSisoMultiWorkType; (*Pracovn� pam� pre multi-in�tanciu*)
+		Work : MTMpcSisoMultiWorkType; (*Pracovná pamäť pre multi-inštanciu*)
 	END_STRUCT;
 END_TYPE
