@@ -190,19 +190,6 @@ void _CYCLIC ProgramCyclic(void)
 	/* simulated process */
 	y = a * y + b * u;
 
-	
-	/* Sledovanie kvality riesenia QP: porusenie obmedzeni po iteracii */
-#define VIOL_TOL 1e-3   /* tolerancia porusenia obmedzeni - nastav podla mierky u a y */
-
-	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: iteracia neskonvergovala */
-	if (mpcSolverFail) {
-		mpcSolverFailCount++;                                  /* UDINT: pocet krokov s chybou */
-	}
-	if (mpc02.Internal.ConstrViol > mpcViolMax) {
-		mpcViolMax = mpc02.Internal.ConstrViol;                /* LREAL: najvacsie porusenie */
-	}
-	
-	
 }
 
 void _EXIT ProgramExit(void)
