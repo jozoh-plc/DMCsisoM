@@ -115,6 +115,8 @@ Fig. 1 compares the two modes of specifying the reference with the basic setting
   <em>Figure 1. Setpoint step: immediate and planned change of the reference (values in controller cycles).</em>
 </p>
 
+### Controller tunning
+A good starting point is setting P to roughly two to three times the dominant time constant of the process in samples, a small M (3 to 5), and an R/Q ratio in the range of 1 to 3. A prerequisite for good behavior is an accurate model of the controlled system. When there is a larger model–process mismatch, it is advisable to increase R and decrease M so the controller is less sensitive. 
 
 ### Complete Calling Example
 
@@ -234,6 +236,21 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 | `-1058004088`<br>(`0xC0F02388`) | `mtPAT_ERR_PROBLEM_INFEASIBLE` | Problem cannot be solved (singular Hessian) | • Matrix `H` could not be inverted (Gauss-Jordan: `pivot < 1e-12`)<br>• All model values are (nearly) zero (`OutRespAct0` contains no response, e.g., unpopulated array) with `R = 0`<br>• Extremely small or vastly different weights `Q` and `R` (ratio `> 1e9`)<br>• `P` is smaller than transport delay + `M`<br>• Very large `ActSlackWeight`<br>• `NaN` / `Inf` in the model | • Check the model (`g[n]` non-zero, without `NaN`/`Inf`)<br>• Increase `R` (`OutMoveSuppression`) to at least `~0.01` to `0.1` (recommended `R, Q ∈ <0; 10>`)<br>• Increase `PredictionHorizon` (`P >` transport delay + `M`)<br>• Decrease `ControlHorizon` (`3` to `5`)<br>• Leave `ActSlackWeight` at `0` (automatic weight) |
 | `-1058004086`<br>(`0xC0F0238A`) | `mtPAT_ERR_SOLUTION_CONTAIN_NAN` | QP solution contains `NaN` | • Unsuitable model or controller parameterization (e.g., `NaN` / `Inf` in trajectory `SetValue` or `SetDisturbance` past the first element, in responses `OutRespAct0` / `DistRespAct0`, or in parameters) | • Check trajectories, models, and parameters<br>• Control output is held unchanged during this step and warm start (`lambda`) is reset<br>• After fixing, the block resumes automatically; if the error is in the matrix (`NaN` in model), trigger an `Update` |
 | `-1058004085`<br>(`0xC0F0238B`) | `mtPAT_ERR_SOLUTION_CONTAIN_INF` | QP solution contains `±Inf` | • Same causes as `-1058004086` (`mtPAT_ERR_SOLUTION_CONTAIN_NAN`) | • Same solution as `-1058004086` (`mtPAT_ERR_SOLUTION_CONTAIN_NAN`) |
+
+** Program for tunning and monitoring the actual state of the solver**
+It is possible to monitor the quality,  iteration counts and solver switches.
+```c
+	/* Sledovanie kvality riesenia QP: porusenie obmedzeni po Hildrethovej iteracii */
+	#define VIOL_TOL 1e-3   /* tolerancia porusenia obmedzeni - nastav podla mierky u a y */
+
+	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: iteracia neskonvergovala */
+	if (mpcSolverFail) {
+		mpcSolverFailCount++;                                  /* UDINT: pocet krokov s chybou */
+	}
+	if (mpc02.Internal.ConstrViol > mpcViolMax) {
+		mpcViolMax = mpc02.Internal.ConstrViol;                /* LREAL: najvacsie porusenie */
+	}
+```
 
 ### Additional Notes on Diagnostics & Error Handling
 
