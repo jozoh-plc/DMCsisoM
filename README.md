@@ -303,7 +303,7 @@ Measured on the target PLC **5PPC3100.KBU3** (Online → Profiler, Cyclic #1, Ts
 | Settings | Average | Maximum | CPU load |
 |---|---|---|---|
 | P = 30, M = 5, R = 0.8, Q = 0.5 | 29.07 µs | 29.37 µs | 0.293 % |
-| P = 30, M = 10, R = 2, Q = 1 | 32.32 µs | 32.89 µs | – |
+| P = 30, M = 10, R = 2, Q = 1 | 32.32 µs | 32.89 µs | 0.312 % |
 
 The time is dominated by the free response (about P × 200 multiplications); increasing M from 5 to 10 adds about 3 µs. The matrices are computed only on the first call and at `Update` (tens of microseconds, once).
 
