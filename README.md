@@ -237,18 +237,18 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 | `-1058004086`<br>(`0xC0F0238A`) | `mtPAT_ERR_SOLUTION_CONTAIN_NAN` | QP solution contains `NaN` | • Unsuitable model or controller parameterization (e.g., `NaN` / `Inf` in trajectory `SetValue` or `SetDisturbance` past the first element, in responses `OutRespAct0` / `DistRespAct0`, or in parameters) | • Check trajectories, models, and parameters<br>• Control output is held unchanged during this step and warm start (`lambda`) is reset<br>• After fixing, the block resumes automatically; if the error is in the matrix (`NaN` in model), trigger an `Update` |
 | `-1058004085`<br>(`0xC0F0238B`) | `mtPAT_ERR_SOLUTION_CONTAIN_INF` | QP solution contains `±Inf` | • Same causes as `-1058004086` (`mtPAT_ERR_SOLUTION_CONTAIN_NAN`) | • Same solution as `-1058004086` (`mtPAT_ERR_SOLUTION_CONTAIN_NAN`) |
 
-** Program for tunning and monitoring the actual state of the solver**
+**Program for tunning and monitoring the actual state of the solver**
 It is possible to monitor the quality,  iteration counts and solver switches.
 ```c
-	/* Sledovanie kvality riesenia QP: porusenie obmedzeni po Hildrethovej iteracii */
-	#define VIOL_TOL 1e-3   /* tolerancia porusenia obmedzeni - nastav podla mierky u a y */
+	/* Monitoring QP solution quality: constraint violation after iteration.  */
+	#define VIOL_TOL 1e-3   /* Constraint violation tolerance - set according to the scale of u and y. */
 
-	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: iteracia neskonvergovala */
+	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: Iteration did not converge */
 	if (mpcSolverFail) {
-		mpcSolverFailCount++;                                  /* UDINT: pocet krokov s chybou */
+		mpcSolverFailCount++;                                  /* UDINT: Number of steps with error. */
 	}
 	if (mpc02.Internal.ConstrViol > mpcViolMax) {
-		mpcViolMax = mpc02.Internal.ConstrViol;                /* LREAL: najvacsie porusenie */
+		mpcViolMax = mpc02.Internal.ConstrViol;                /* LREAL: largest violation */
 	}
 ```
 
