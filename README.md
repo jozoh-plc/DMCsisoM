@@ -1,4 +1,4 @@
-# DMCsisoM – Multi-Instance SISO DMC Library for B&R Automation Studio 6
+# DMCsisoM – Multi-Instance SISO MPC Library for B&R Automation Studio 6
 
 Model Predictive Control (MPC) library implementing the Dynamic Matrix Control (DMC) algorithm for Single-Input, Single-Output (SISO) systems in B&R Automation Studio 6. Every function block instance keeps all of its working memory in its own variable, so any number of instances can run side by side. The block `MTMpcSisoMulti` is a replacement for the unsupported `MTMpcSiso`.
 
