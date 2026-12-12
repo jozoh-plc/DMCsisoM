@@ -5,7 +5,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 ## Overview
 
 - **MPC Algorithm Type:** Dynamic Matrix Control - DMC
-- **Cost function:** $$J(\mathbf{x}) = Q \sum_{j=1}^{P} \left[ \hat{y}(k+j \mid k) - w(k+j) \right]^2 + R \sum_{i=0}^{M-1} \Delta u(k+i)^2$$
+- **Cost function:** $$J = Q \sum_{j=1}^{P} \left[ \hat{y}(k+j \mid k) - w(k+j) \right]^2 + R \sum_{i=0}^{M-1} \Delta u(k+i)^2 + W_s \left( \varepsilon_u^2 + \varepsilon_l^2 \right)$$
 - **Control Type:** SISO (1 manipulated variable, 1 controlled variable)
 - **Architecture:** Multiple-instance (not restricted)
 - **QP solver:** Quadratic Programming (QP) with constraints imposed. Two independent solver methods are used as fallback: If the first fails numerically, a second iterative one is used.
