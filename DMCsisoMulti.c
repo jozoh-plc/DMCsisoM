@@ -106,6 +106,7 @@
  * Last modified: 12.12.2026 (correction 1: clipping of the OutReference outside of limits is recorded in the history
  *                and the free response; correction 2: the points for soft output constraints begin from the first
  *                step affected by the transport delay; correction 3: the setpoint is clipped to the allowed range when soft constraints are applied)
+ * Version: 3.1
  *****************************************************************************************/
 
 
