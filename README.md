@@ -290,6 +290,7 @@ The complete program is `Main_motor.cpp` with `Variables_motor.var` (example fol
 On the real motor, subtract the tachometer offset from `ActValue` (or accept it as a small constant error). The falling edge (PWM → 0) of the real motor is not exponential (friction: the motor decelerates almost linearly and stops abruptly), the simplified model does not include it, and the output cannot decrease faster than the free run-out because PWM cannot be negative. Friction, the elastic coupling and the shaft misalignment were **not** simulated.
 
 <a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 60%;" alt="DC motor: closed-loop response" /></a> 
+
 *Figure 4. Setpoint step: planned change of the reference (values in controller cycles- Trace).*
 
 Settings: P = 20, M = 3, R = 0.2, Q = 0.5, T=10ms
