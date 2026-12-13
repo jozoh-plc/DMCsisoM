@@ -65,7 +65,7 @@ The instance of the block and the arrays for the model and the reference traject
 
 ``` pascal
 VAR
-    mpc02 : MTMpcSisoMulti;
+    mpc02 : DMCsisoM;
     f0y : ARRAY[0..399] OF LREAL; (* step response *)
     f0z : ARRAY[0..399] OF LREAL; (* disturbance response (optional) *)
     SetTrajectory : ARRAY[0..199] OF LREAL; (* reference over the horizon *)
@@ -119,7 +119,7 @@ if (!planned_trajectory)           /* immediate change: whole array = w */
     for (i = 0; i < 200; i++) SetTrajectory[i] = w;
 }
 
-/* ... call MTMpcSisoMulti(&mpc02) ... */
+/* ... call DMCsisoM(&mpc02) ... */
 
 if (planned_trajectory)            /* planned change: shift and write to the end of the array */
 {
@@ -182,7 +182,7 @@ void _INIT ProgramInit(void)
     mpc02.SetValue     = SetTrajectory;    /* array of references */
     mpc02.ActValue     = y;                /* measured variable */
     mpc02.OutReference = u;                /* actual control action from the previous cycle */
-    MTMpcSisoMulti(&mpc02);
+    DMCsisoM(&mpc02);
     mpc02.Update = 0;
     u = mpc02.Out;
 }
@@ -210,7 +210,7 @@ void _CYCLIC ProgramCyclic(void)
     /* controller */
     mpc02.ActValue     = y;
     mpc02.OutReference = u;
-    MTMpcSisoMulti(&mpc02);
+    DMCsisoM(&mpc02);
     //mpc02.Update = 0;
     u = mpc02.Out;
 
@@ -224,7 +224,7 @@ void _EXIT ProgramExit(void)
 {
     // Insert code here 
     mpc02.Enable = 0;
-    MTMpcSisoMulti(&mpc02);
+    DMCsisoM(&mpc02);
 }
 ```
 
