@@ -1,8 +1,8 @@
-(*FUNCTION_BLOCK MTMpcSisoMulti*) (*DMC Multi instance implementation, if error - delete next line and uncomment this one*)
-{REDUND_ERROR} {REDUND_UNREPLICABLE} FUNCTION_BLOCK MTMpcSisoMulti (*DMC Multi instance implementation*) (*$GROUP=User,$CAT=User,$GROUPICON=User.png,$CATICON=User.png*)
+(*FUNCTION_BLOCK DMCsisoM*) (*DMC Multi instance implementation, if error - delete next line and uncomment this one*)
+{REDUND_ERROR} {REDUND_UNREPLICABLE} FUNCTION_BLOCK DMCsisoM (*DMC Multi instance implementation for old MTMpcSisoMulti*) (*$GROUP=User,$CAT=User,$GROUPICON=User.png,$CATICON=User.png*)
 	VAR_INPUT
 		Enable : BOOL; (*Enable function block*)
-		Parameter : MTMpcSisoMultiParameterType; (*Access to controller settings (target settings)*)
+		Parameter : DMCsisoMParameterType; (*Access to controller settings (target settings)*)
 		Update : BOOL; (*Parameter update (rising edge)*)
 		SetValue : REFERENCE TO LREAL; (*Intended sequence of reference values*)
 		ActValue : LREAL; (*Controlled variables*)
@@ -23,7 +23,7 @@
 		ConditionNr : LREAL; (*L2 condition number of Hessian*)
 	END_VAR
 	VAR
-		BasicAdjustment : MTMpcSisoMultiParameterType; (*Internal controller settings*)
-		Internal : MTMpcSisoMultiInternalType; (*Data for internal use*)
+		BasicAdjustment : DMCsisoMParameterType; (*Internal controller settings*)
+		Internal : DMCsisoMInternalType; (*Data for internal use*)
 	END_VAR
 END_FUNCTION_BLOCK
