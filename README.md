@@ -12,6 +12,37 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 - **Target Platform:** B&R Automation Studio 6
 - **Programming language:** ANSI C, CPP
 
+## Function Block
+
+<a href="docs/DMCsisoM_FB.png" target="_blank" rel="noopener noreferrer"><img src="docs/DMCsisoM_FB.png" style="max-width: 100%;" alt="Function block DMCsisoM" /></a>
+
+`DMCsisoM` is a multi-instance implementation of a single-input single-output (SISO) predictive controller based on Dynamic Matrix Control (DMC). It replaces the unsupported `MTMpcSiso` block of B&R. All working memory is stored in the instance variable, so any number of instances can run in different tasks and cyclic classes.
+
+### Interface
+
+| Name | Data type | Direction | Description |
+|---|---|---|---|
+| `Enable` | `BOOL` | Input | Enables the function block. |
+| `Parameter` | `DMCsisoMParameterType` | Input | Access to the controller settings (target settings). |
+| `Update` | `BOOL` | Input | Parameter update (rising edge). |
+| `SetValue` | `REFERENCE TO LREAL` | Input | Intended sequence of reference values (array of 200 `LREAL`). |
+| `ActValue` | `LREAL` | Input | Controlled variable (measured value). |
+| `OutReference` | `LREAL` | Input | Manipulated variable acting on the controlled system. |
+| `SetDisturbance` | `REFERENCE TO LREAL` | Input | Intended sequence of disturbance values. |
+| `ActDisturbance` | `LREAL` | Input | Measured disturbance affecting the system. |
+| `DisturbanceEnable` | `BOOL` | Input | Consider the intended sequence of the disturbance. |
+| `Active` | `BOOL` | Output | The function block is active. |
+| `Error` | `BOOL` | Output | The function block reports an error. |
+| `StatusID` | `DINT` | Output | Status information (see Status Codes). |
+| `UpdateDone` | `BOOL` | Output | The update is done. |
+| `Out` | `LREAL` | Output | Manipulated variable. |
+| `OutPredicted` | `ARRAY[0..199] OF LREAL` | Output | Predicted sequence of the manipulated variable. |
+| `ActPredicted` | `ARRAY[0..199] OF LREAL` | Output | Predicted sequence of the controlled variable. |
+| `Slack` | `LREAL` | Output | Slack variable if the soft constraints are enabled. |
+| `ConditionNr` | `LREAL` | Output | L2 condition number of the Hessian. |
+| `BasicAdjustment` | `DMCsisoMParameterType` | Internal | Internal controller settings (limited horizons actually used). |
+| `Internal` | `DMCsisoMInternalType` | Internal | Data for internal use (working memory, `Iter`, `ConstrViol`). |
+
 ## Installation
 
 1.  Click the green **Code** button above and select **Download ZIP**.
