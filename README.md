@@ -144,7 +144,7 @@ Fig. 1 compares the two modes of specifying the reference with the basic setting
 
 ### Controller tuning
 
-A good starting point is setting P to roughly two to three times the dominant time constant of the process in samples, a small M (3 to 5), and an R/Q ratio in the range of 1 to 3. A prerequisite for good behavior is an accurate model of the controlled system. When there is a larger model–process mismatch, it is advisable to increase R and decrease M so the controller is less sensitive. The same applies to a noisy measurement: in the DC-motor example below, increasing R from 0.8 to 5 halves the fluctuation of the control action at the cost of a 40 ms longer rise.
+A good starting point is setting $P$ to roughly two to three times the dominant time constant of the process in samples, a small $M$ (3 to 5), and an $R/Q$ ratio in the range of 1 to 3. A prerequisite for good behavior is an accurate model of the controlled system. When there is a larger model–process mismatch, it is advisable to increase $R$ and decrease $M$ so the controller is less sensitive. The same applies to a noisy measurement: in the DC-motor example below, increasing $R$ from 0.8 to 5 halves the fluctuation of the control action at the cost of a 40 ms longer rise.
 
 ### Complete Calling Example
 
@@ -170,21 +170,21 @@ void _INIT ProgramInit(void)
     mpc02.Parameter.OutSamplesMerge = 1;     /* 1 = do not merge samples in the control horizon */
 
     mpc02.Parameter.FIRModel = 0; /* 0 = step response model */
-    mpc02.Parameter.PredictionHorizon = 30;
-    mpc02.Parameter.ControlHorizon  = 5;
-    mpc02.Parameter.OutMoveSuppression = 0.8;
-    mpc02.Parameter.WeightError        = 0.5;
-    mpc02.Parameter.OutMax = 32700.0;  
-    mpc02.Parameter.OutMin = -32700.0;
-    mpc02.Parameter.OutDeltaMax = 400.0; 
-    mpc02.Parameter.OutDeltaMin = 400.0;
+    mpc02.Parameter.PredictionHorizon = 30;    /* prediction horizon P (samples) */
+    mpc02.Parameter.ControlHorizon  = 5;       /* control horizon M (number of free control increments) */
+    mpc02.Parameter.OutMoveSuppression = 0.8;  /* R: weight of the control increments (larger = smoother, slower) */
+    mpc02.Parameter.WeightError        = 0.5;  /* Q: weight of the control error */
+    mpc02.Parameter.OutMax = 32700.0;          /* upper limit of the manipulated variable u */
+    mpc02.Parameter.OutMin = -32700.0;         /* lower limit of the manipulated variable u */
+    mpc02.Parameter.OutDeltaMax = 400.0;       /* max. increase of u per cycle (rate limit, magnitude >= 0) */
+    mpc02.Parameter.OutDeltaMin = 400.0;       /* max. decrease of u per cycle (rate limit, entered as a positive number) */
 
     mpc02.SetValue     = SetTrajectory;    /* array of references */
     mpc02.ActValue     = y;                /* measured variable */
     mpc02.OutReference = u;                /* actual control action from the previous cycle */
-    DMCsisoM(&mpc02);
-    mpc02.Update = 0;
-    u = mpc02.Out;
+    DMCsisoM(&mpc02);                          /* first call: the controller matrices are built */
+    mpc02.Update = 0;                          /* the update request is a rising edge, clear it */
+    u = mpc02.Out;                             /* manipulated variable for the process */
 }
 
 void _CYCLIC ProgramCyclic(void)
@@ -233,7 +233,7 @@ void _EXIT ProgramExit(void)
 [![Setpoint step: planned change](docs/AS6_trace.png)](docs/AS6_trace.png)  
 *Figure 2. Setpoint step: planned change of the reference (values in controller cycles).*
 
-Settings: P = 30, M = 5, R = 0.8, Q = 0.5, OutDeltaMax/Min = 400
+Settings: $P$ = 30, $M$ = 5, $R$ = 0.8, $Q$ = 0.5, `OutDeltaMax/Min` = 400
 
 <a id="example-dc-motor"></a>
 ### Example 2: DC motor with a tachometer (simplified model)
@@ -273,11 +273,11 @@ b1 = K_M * (1.0 - e1);   b2 = K_M * (e1 - a);
 y = a * y + b1 * u + b2 * u_old;   u_old = u;            /* simulated process */
 ```
 
-The complete program is `Main_motor.cpp` with `Variables_motor.var` (example folder). Settings: P = 40, M = 5, Q = 0.5, 0 ≤ Out ≤ 32700 (PWM is not negative), reference 0 → 20000 → 8000 → 0. The program must run in a task class with the cycle equal to the sampling period of the model (here $T_s$ = 10 ms, Cyclic #1); in a slower class (e.g. 100 ms) the whole response is correspondingly slower.
+The complete program is `Main_motor.cpp` with `Variables_motor.var` (example folder). Settings: $P$ = 40, $M$ = 5, $Q$ = 0.5, 0 ≤ `Out` ≤ 32700 (PWM is not negative), reference 0 → 20000 → 8000 → 0. The program must run in a task class with the cycle equal to the sampling period of the model (here $T_s$ = 10 ms, Cyclic #1); in a slower class (e.g. 100 ms) the whole response is correspondingly slower.
 
-**Fast setting.** The rate limit `OutDeltaMax/Min` is what slows the rise down most. With `OutDeltaMax = OutDeltaMin = 32700` (practically no rate limit) and R = 0.2, the output reaches 90 % of the step 0 → 20000 about 110 ms after the reference change, with 1.7 % overshoot (simulation and the ArSim trace agree). This is close to what the motor can do with the maximum PWM of 32700. The table below was obtained with a rate limit of 2000 per cycle (`OutDeltaMax/Min = 2000`):
+**Fast setting.** The rate limit `OutDeltaMax/Min` is what slows the rise down most. With `OutDeltaMax = OutDeltaMin = 32700` (practically no rate limit) and $R$ = 0.2, the output reaches 90 % of the step 0 → 20000 about 110 ms after the reference change, with 1.7 % overshoot (simulation and the ArSim trace agree). This is close to what the motor can do with the maximum PWM of 32700. The table below was obtained with a rate limit of 2000 per cycle (`OutDeltaMax/Min = 2000`):
 
-| Case | R | Rise 10–90 % | Overshoot | σ(Out) on the plateau |
+| Case | $R$ | Rise 10–90 % | Overshoot | σ(Out) on the plateau |
 |---|---:|---:|---:|---:|
 | nominal | 0.8 | 150 ms | 1.1 % | 0 |
 | nominal | 2 | 160 ms | 0.4 % | 0 |
@@ -291,11 +291,11 @@ The complete program is `Main_motor.cpp` with `Variables_motor.var` (example fol
 
 On the real motor, subtract the tachometer offset from `ActValue` (or accept it as a small constant error). The falling edge (PWM → 0) of the real motor is not exponential (friction: the motor decelerates almost linearly and stops abruptly), the simplified model does not include it, and the output cannot decrease faster than the free run-out if PWM cannot be negative. Friction, the elastic coupling and the shaft misalignment were **not** simulated.
 
-<a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 60%;" alt="DC motor: closed-loop response" /></a> 
+<a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 70%;" alt="DC motor: closed-loop response" /></a> 
 
-*Figure 4. DC motor in ArSim with a planned reference trajectory and a full-bridge drive (negative PWM brakes): reference $w(t)$ and output $y(t)$ (a), control input $u(t)$ (b). The reference steps 0 → 20000 at 1 s and 20000 → 0 at 4 s.*
+*Figure 4. DC motor in ArSim with a planned reference trajectory and a full-bridge drive (negative PWM brakes): reference* $w(t)$ *and output* $y(t)$ *(a), control input* $u(t)$ *(b). The reference steps 0 → 20000 at 1 s and 20000 → 0 at 4 s.*
 
-Settings: P = 20, M = 3, R = 0.2, Q = 0.5, $T_s$ = 10 ms, `OutMax` = 32767, `OutMin` = −32767, planned trajectory (`planned_trajectory` = TRUE).
+Settings: $P$ = 20, $M$ = 3, $R$ = 0.2, $Q$ = 0.5, $T_s$ = 10 ms, `OutMax` = 32767, `OutMin` = −32767, planned trajectory (`planned_trajectory` = TRUE).
 
 Results (ArSim trace): the output reaches 98 % of the step 80 ms after the reference step with 0.5 % overshoot. After the step down it falls below 2 % of the range in 80 ms (about 370 ms when the PWM cannot be negative), with a single undershoot of 0.5 %. The minimum control input is −13898, so the limit `OutMin` is not reached. The time axis of the figure is shifted so that the steps are at 1 s and 4 s (steady-state samples between the steps were removed).
 
@@ -381,7 +381,7 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
   3.  Singular Hessian (`-1058004088`)
   4.  `NaN` / `Inf` in the QP solution (`-1058004086` / `-1058004085`)
 - **Disturbance Model Pointer:** `DistRespAct0` is not checked for `0`—if set to `0`, disturbance compensation is not used. When `DisturbanceEnable = TRUE`, it must point to an array with at least 400 elements.
-- **Horizon Clamping:** Out-of-range horizons do not trigger an error; the block automatically clamps them (`P` to `1 .. MAX_HOR`, `M` to `1 .. MAX_CTRL`, and `M <= P`). The actual applied values can be inspected in `inst.BasicAdjustment`. *(Difference vs. standard B&R: B&R strictly requires `R > 0`.)*
+- **Horizon Clamping:** Out-of-range horizons do not trigger an error; the block automatically clamps them ($P$ to `1 .. MAX_HOR`, $M$ to `1 .. MAX_CTRL`, and $M \le P$). The actual applied values can be inspected in `inst.BasicAdjustment`. *(Difference vs. standard B&R: B&R strictly requires $R > 0$.)*
 - **Solver Convergence:** Failure of the QP to converge is **not** reported as an error, as output clamping always keeps the control action within limits. Solution quality can be monitored via `Internal.ConstrViol` and `Internal.Iter`.
 
 ## Main features
@@ -389,7 +389,7 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 - **Independent controllers.** Each instance is an independent variable; different instances can have different models, horizons, and limits.
 - **Ensuring correct functionality:** Two independent solver methods are used. The code (optimization task) will not crash or throw an error; instead, it takes the current best approximation of the vector W-\>x (the optimiser's decision vector. `W` points to the instance's private work area (`Internal.Work`), and `x` is the vector of unknowns of the quadratic program solved in every cycle.), and a subsequent function strictly clips it to safe limits—defined by OutMin/Max and OutDeltaMin/Max—ensuring that any control action applied to the process remains safe at all times.
 - **Planned trajectory:** Support for planned reference trajectory (200 samples).
-- **Performance.** $\color{green}{\textbf{The algorithm is fast and precise}}$, with a measured execution time of 30 µs on the target platform 5PPC3100.KBU3 (Online → Profiler) under baseline settings (P = 30, M = 5, R = 0.8, Q = 0.5, steps 0 / 16000 / 20000, OutDeltaMax = 400). *(Measured with version 3.0; version 3.1 adds only operations of order P per cycle and was not re-measured on the PLC.)*
+- **Performance.** $\color{green}{\textbf{The algorithm is fast and precise}}$, with a measured execution time of 30 µs on the target platform 5PPC3100.KBU3 (Online → Profiler) under baseline settings ($P$ = 30, $M$ = 5, $R$ = 0.8, $Q$ = 0.5, steps 0 / 16000 / 20000, `OutDeltaMax` = 400). *(Measured with version 3.0; version 3.1 adds only operations of order $P$ per cycle and was not re-measured on the PLC.)*
 
 ## Changes in version 3.1
 
