@@ -383,7 +383,7 @@ The status codes match standard B&R codes (`MTMpcSiso`, `mtPAT_ERR_*`; see Autom
 ## Main features
 
 - **Independent controllers.** Each instance is an independent variable; different instances can have different models, horizons, and limits.
-- **Ensuring correct functionality:** Two independent solver methods are used. The code (optimization task) will not crash or throw an error; instead, it takes the current best approximation of the vector W-\>x, and a subsequent function strictly clips it to safe limits—defined by OutMin/Max and OutDeltaMin/Max—ensuring that any control action applied to the process remains safe at all times.
+- **Ensuring correct functionality:** Two independent solver methods are used. The code (optimization task) will not crash or throw an error; instead, it takes the current best approximation of the vector W-\>x (vector of unknowns of a quadratic program (QP), this corresponds to the working array x within the W structure), and a subsequent function strictly clips it to safe limits—defined by OutMin/Max and OutDeltaMin/Max—ensuring that any control action applied to the process remains safe at all times.
 - **Planned trajectory:** Support for planned reference trajectory (200 samples).
 - **Performance.** $\color{green}{\textbf{The algorithm is fast and precise}}$, with a measured execution time of 30 µs on the target platform 5PPC3100.KBU3 (Online → Profiler) under baseline settings (P = 30, M = 5, R = 0.8, Q = 0.5, steps 0 / 16000 / 20000, OutDeltaMax = 400). *(Measured with version 3.0; version 3.1 adds only operations of order P per cycle and was not re-measured on the PLC.)*
 
