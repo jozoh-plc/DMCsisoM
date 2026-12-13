@@ -1,6 +1,5 @@
-
 TYPE
-	MTMpcSisoMultiParameterType : 	STRUCT  (*Parameters of MTMpcSiso*)
+	DMCsisoMParameterType : 	STRUCT  (*Parameters of MTMpcSiso*)
 		OutRespAct0 : REFERENCE TO LREAL; (*Step response of controlled variable to change of manipulated variable*)
 		DistRespAct0 : REFERENCE TO LREAL; (*Step response of controlled variable to change of disturbance variable*)
 		PredictionHorizon : UINT; (*Prediction horizon*)
@@ -20,7 +19,7 @@ TYPE
 		OutSlackWeight : LREAL; (*Weighting factor of slack variable for manipulated variable*)
 		FIRModel : BOOL; (*Use finite impulse response model instead of step response model*)
 	END_STRUCT;
-	MTMpcSisoMultiWorkType : 	STRUCT  (*Working memory of one instance (QP solver matrices). Array sizes match MAX_CTRL = 20, MAX_ACON = 10 in DMCsisoMulti.c: V = MAX_CTRL + 2, MAX_CON = 4*MAX_CTRL + 2*MAX_ACON*)
+	DMCsisoMWorkType : 	STRUCT  (*Working memory of one instance (QP solver matrices). Array sizes match MAX_CTRL = 20, MAX_ACON = 10 in DMCsisoMulti.c: V = MAX_CTRL + 2, MAX_CON = 4*MAX_CTRL + 2*MAX_ACON*)
 		g : ARRAY[0..399]OF LREAL; (*Step response model of the process, g[n] = s_n, n = 0..399; built from OutRespAct0 each cycle*)
 		gd : ARRAY[0..399]OF LREAL; (*Step response model of the measured disturbance; used only if DisturbanceEnable = TRUE*)
 		y_free : ARRAY[0..199]OF LREAL; (*Free response f_j of the output over the prediction horizon, j = 1..P (index j-1)*)
@@ -38,7 +37,7 @@ TYPE
 		aug : ARRAY[0..967]OF LREAL; (*Scratch matrix for Gauss-Jordan inversion of the Hessian, V x 2V, row-major*)
 		matrices_ready : DINT; (*1 = H_inv, M_con, E_mat and P_dual are valid; 0 = recomputed at the next call*)
 	END_STRUCT;
-	MTMpcSisoMultiInternalType : 	STRUCT  (*Internal data of MTMpcSisoLite*)
+	DMCsisoMInternalType : 	STRUCT  (*Internal data of MTMpcSisoLite*)
 		CycleTime : LREAL; (*Task cycle time*)
 		UpdateOld : BOOL; (*Temp. mem.*)
 		EnableOld : BOOL; (*Temp. mem.*)
@@ -53,6 +52,6 @@ TYPE
 		Iter : UDINT; (*Number of QP solver steps in the last cycle (active-set steps; Hildreth sweeps if fallback), 0 = unconstrained solution*)
 		ConstrViol : LREAL; (*Max. violation of QP constraints C*x-gamma before projection (0 = OK)*)
 		Bootkey : USINT; (*Bootkey*)
-		Work : MTMpcSisoMultiWorkType; (*Pracovná pamäť pre multi-inštanciu*)
+		Work : DMCsisoMWorkType; (*Pracovná pamäť pre multi-inštanciu*)
 	END_STRUCT;
 END_TYPE
