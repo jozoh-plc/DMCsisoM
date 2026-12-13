@@ -39,7 +39,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 | `OutPredicted` | `ARRAY[0..199] OF LREAL` | Output | Predicted sequence of the manipulated variable. |
 | `ActPredicted` | `ARRAY[0..199] OF LREAL` | Output | Predicted sequence of the controlled variable. |
 | `Slack` | `LREAL` | Output | Slack variable if the soft constraints are enabled. |
-| `ConditionNr` | `LREAL` | Output | L2 condition number of the Hessian. |
+| `ConditionNr` | `LREAL` | Output | L2 condition number of the Hessian (reserved: not calculated in this version, the value stays 0). |
 | `BasicAdjustment` | `DMCsisoMParameterType` | Internal | Internal controller settings (limited horizons actually used). |
 | `Internal` | `DMCsisoMInternalType` | Internal | Data for internal use (working memory, `Iter`, `ConstrViol`). |
 
@@ -103,7 +103,7 @@ for (i = 0; i < 400; i++) { f0y[i] = s; s = a * s + b; }   /* s0 = 0, s1 = b, ..
 
 ### Specifying the Reference Trajectory
 
-The application program builds the array `SetTrajectory` before calling the block. In accordance with Section 2.8 two modes are used, switched by the variable `planned_trajectory`. When the mode changes and at start-up the array is filled with the current value `w`, so that no stale values remain in it that would otherwise be "shifted" into the controller window:
+The application program builds the array `SetTrajectory` before calling the block. Two modes are used, switched by the variable `planned_trajectory`. When the mode changes and at start-up the array is filled with the current value `w`, so that no stale values remain in it that would otherwise be "shifted" into the controller window:
 
 ``` c
 /* before calling the block (w is the current setpoint) */
@@ -148,28 +148,28 @@ A good starting point is setting P to roughly two to three times the dominant ti
 
 ### Complete Calling Example
 
-Appendix A contains a complete example of the task. The essential part of the Main program:
+The essential part of a Main program (ANSI C / C++ task):
 
 ``` c
 void _INIT ProgramInit(void)
 {
-    /* Nastavenie parametrov MPC a úvodná inicializácia matíc regulátora */
-    mpc02.Enable = 1; /* povolenie funkčného bloku */
-    mpc02.Update = 1; /* povoliť žiadosť o aktualizáciu matíc*/
-    //mpc02.SetValue = SetTrajectory; /* prepojenie trajektórie požadovanej hodnoty so zodpovedajúcim referenčným vstupom MTMpcSisoLite */
+    /* Set the MPC parameters and initialise the controller matrices */
+    mpc02.Enable = 1; /* enable the function block */
+    mpc02.Update = 1; /* request the update of the matrices */
+    //mpc02.SetValue = SetTrajectory; /* link the reference trajectory to the reference input of the block */
     //mpc02.OutReference = 0.0;
         
     for (i = 0; i < 400; i++) {
         f0y[i] = s; s = a * s + b; 
     }   /* s0 = 0, s1 = b, ... */
     
-    mpc02.Parameter.OutRespAct0 = f0y; /* link na model dynamiky (prechodová charakteristika) */
-    mpc02.Parameter.DistRespAct0 = f0z; /* link na model dynamiky rušenia(prechodová charakteristika) */
+    mpc02.Parameter.OutRespAct0 = f0y; /* link to the dynamic model (step response) */
+    mpc02.Parameter.DistRespAct0 = f0z; /* link to the disturbance model (step response) */
 
-    mpc02.Parameter.CycleFactor = 1;           /* celé číslo, 1 = regulátor beží v rovnakej cyklickej triede, v akej bola nameraná PCH */
-    mpc02.Parameter.OutSamplesMerge = 1;     /* 1 = nezlučovať vzorky v riadiacom horizonte */
+    mpc02.Parameter.CycleFactor = 1;           /* integer; 1 = the controller runs in the same cyclic class in which the step response was measured */
+    mpc02.Parameter.OutSamplesMerge = 1;     /* 1 = do not merge samples in the control horizon */
 
-    mpc02.Parameter.FIRModel = 0; /* 0 = Prechodova charakteristika */
+    mpc02.Parameter.FIRModel = 0; /* 0 = step response model */
     mpc02.Parameter.PredictionHorizon = 30;
     mpc02.Parameter.ControlHorizon  = 5;
     mpc02.Parameter.OutMoveSuppression = 0.8;
@@ -273,7 +273,9 @@ b1 = K_M * (1.0 - e1);   b2 = K_M * (e1 - a);
 y = a * y + b1 * u + b2 * u_old;   u_old = u;            /* simulated process */
 ```
 
-The complete program is `Main_motor.cpp` with `Variables_motor.var` (example folder). Settings: P = 40, M = 5, Q = 0.5, OutDeltaMax/Min = 2000, 0 ≤ Out ≤ 32700 (PWM is not negative), reference 0 → 20000 → 8000 → 0.
+The complete program is `Main_motor.cpp` with `Variables_motor.var` (example folder). Settings: P = 40, M = 5, Q = 0.5, 0 ≤ Out ≤ 32700 (PWM is not negative), reference 0 → 20000 → 8000 → 0. The program must run in a task class with the cycle equal to the sampling period of the model (here $T_s$ = 10 ms, Cyclic #1); in a slower class (e.g. 100 ms) the whole response is correspondingly slower.
+
+**Fast setting.** The rate limit `OutDeltaMax/Min` is what slows the rise down most. With `OutDeltaMax = OutDeltaMin = 32700` (practically no rate limit) and R = 0.2, the output reaches 90 % of the step 0 → 20000 about 110 ms after the reference change, with 1.7 % overshoot (simulation and the ArSim trace agree). This is close to what the motor can do with the maximum PWM of 32700. The table below was obtained with a rate limit of 2000 per cycle (`OutDeltaMax/Min = 2000`):
 
 | Case | R | Rise 10–90 % | Overshoot | σ(Out) on the plateau |
 |---|---:|---:|---:|---:|
@@ -291,9 +293,11 @@ On the real motor, subtract the tachometer offset from `ActValue` (or accept it 
 
 <a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 60%;" alt="DC motor: closed-loop response" /></a> 
 
-*Figure 4. Setpoint step: planned change of the reference (values in controller cycles- Trace).*
+*Figure 4. DC motor in ArSim with a planned reference trajectory and a full-bridge drive (negative PWM brakes): reference $w(t)$ and output $y(t)$ (a), control input $u(t)$ (b). The reference steps 0 → 20000 at 1 s and 20000 → 0 at 4 s.*
 
-Settings: P = 20, M = 3, R = 0.2, Q = 0.5, T=10ms
+Settings: P = 20, M = 3, R = 0.2, Q = 0.5, $T_s$ = 10 ms, `OutMax` = 32767, `OutMin` = −32767, planned trajectory (`planned_trajectory` = TRUE).
+
+Results (ArSim trace): the output reaches 98 % of the step 80 ms after the reference step with 0.5 % overshoot. After the step down it falls below 2 % of the range in 80 ms (about 370 ms when the PWM cannot be negative), with a single undershoot of 0.5 %. The minimum control input is −13898, so the limit `OutMin` is not reached. The time axis of the figure is shifted so that the steps are at 1 s and 4 s (steady-state samples between the steps were removed).
 
 ## Diagnostics and Error Codes
 
@@ -396,17 +400,18 @@ Three corrections of the multi-instance block (the interface `Types.typ` and `DM
 3. **Request beyond the soft limit.** With active soft limits (`ActConstraintEnable`), the requested trajectory is clipped to the band `[ActMin, ActMax]` in the error vector. The output then settles at the limit and not beyond it for every `ActSlackWeight` (before: 19342 for `ActSlackWeight = 3`, `ActMax = 16000`, reference 20000; now 16000.00). `ActSlackWeight` then decides only how much the limit may be exceeded during transients and disturbances. If the reference is inside the band, the output is the same as before.
 
 <a href="docs/fix1_override.png" target="_blank" rel="noopener noreferrer"><img src="docs/fix1_override.png" style="max-width: 100%;" alt="Override beyond OutMax: before and after correction 1" /></a>  
-*Figure 4. Override of the action to 1.5 above `OutMax` = 1 in the samples 50–59 (before and after correction 1).*
+*Figure 5. Override of the action to 1.5 above `OutMax` = 1 in the samples 50–59 (before and after correction 1).*
 
 <a href="docs/fix2_deadtime_softlimit.png" target="_blank" rel="noopener noreferrer"><img src="docs/fix2_deadtime_softlimit.png" style="max-width: 100%;" alt="Soft limit with a dead time of five samples" /></a>  
-*Figure 5. Plant with a dead time of five samples, `ActMax` = 1.0, reference 1.2: output and slack for the version 3.0 and with the corrections 1+2 and 1+2+3.*
+*Figure 6. Plant with a dead time of five samples, `ActMax` = 1.0, reference 1.2: output and slack for the version 3.0 and with the corrections 1+2 and 1+2+3.*
 
 ## Changes in version 3.2
-The function and structures were renamed from “MTMpcSisoMulti” to the new name “DMCsisoM”.
+The function and structures were renamed from “MTMpcSisoMulti” to the new name “DMCsisoM”. The comments in the source files and the documentation were corrected; the algorithm is unchanged (the results of version 3.1 are reproduced bit-for-bit).
 
 ## Limitations of the Implementation
 
 - **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
+- **Reserved items.** The output `ConditionNr` is not calculated (it stays 0) and the parameter `OutSlackWeight` is not used. Both are kept only for the compatibility of the interface with the B&R block `MTMpcSiso`.
 - **Maximum horizons.** The control horizon is limited by the constant `MAX_CTRL` (default `20`); the prediction horizon $P \le 200$ and the model length of `400` samples remain unchanged.
 
 ## Related Libraries
