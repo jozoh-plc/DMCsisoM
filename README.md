@@ -14,7 +14,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 
 ## Function Block
 
-<a href="docs/DMCsisoM_FB.png" target="_blank" rel="noopener noreferrer"><img src="docs/DMCsisoM_FB.png" style="max-width: 80%;" alt="Function block DMCsisoM" /></a>
+<a href="docs/DMCsisoM_FB.png" target="_blank" rel="noopener noreferrer"><img src="docs/DMCsisoM_FB.png" style="max-width: 50%;" alt="Function block DMCsisoM" /></a>
 
 `DMCsisoM` is a multi-instance implementation of a single-input single-output (SISO) predictive controller based on Dynamic Matrix Control (DMC). It replaces the unsupported `MTMpcSiso` block of B&R. All working memory is stored in the instance variable, so any number of instances can run in different tasks and cyclic classes.
 
