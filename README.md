@@ -400,6 +400,9 @@ Three corrections of the multi-instance block (the interface `Types.typ` and `DM
 <a href="docs/fix2_deadtime_softlimit.png" target="_blank" rel="noopener noreferrer"><img src="docs/fix2_deadtime_softlimit.png" style="max-width: 100%;" alt="Soft limit with a dead time of five samples" /></a>  
 *Figure 5. Plant with a dead time of five samples, `ActMax` = 1.0, reference 1.2: output and slack for the version 3.0 and with the corrections 1+2 and 1+2+3.*
 
+## Changes in version 3.2
+The function and structures were renamed from “MTMpcSisoMulti” to the new name “DMCsisoM”.
+
 ## Limitations of the Implementation
 
 - **Memory.** Memory usage scales linearly with the number of instances; for a large number of instances, it is recommended to choose a small `MAX_CTRL`.
