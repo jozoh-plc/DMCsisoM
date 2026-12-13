@@ -371,5 +371,5 @@ Three corrections of the multi-instance block (the interface `Types.typ` and `DM
 
 ## Related Libraries
 
-- **[DMCsiso](https://github.com/jozoh-plc/DMCsiso)** – Single-Instance SISO DMC library
-- **[DMCmimoM](https://github.com/jozoh-plc/DMCmimoM)** – Multi-Instance MIMO DMC library
+- **[DMCsiso](https://github.com/jozoh-plc/DMCsiso)** – Single-Instance SISO MPC library
+- **[MPCmimo](https://github.com/jozoh-plc/MPCmimo)** – Multi-Instance MIMO MPC library
