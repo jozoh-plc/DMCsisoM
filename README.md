@@ -414,7 +414,7 @@ Three corrections of the multi-instance block (the interface `Types.typ` and `DM
 *Figure 6. Plant with a dead time of five samples, `ActMax` = 1.0, reference 1.2: output and slack for the version 3.0 and with the corrections 1+2 and 1+2+3.*
 
 ## Changes in version 3.2
-The function and structures were renamed from “MTMpcSisoMulti” to the new name “DMCsisoM”. The comments in the source files and the documentation were corrected; the algorithm is unchanged (the results of version 3.1 are reproduced bit-for-bit).
+The function and structures were renamed from “MTMpcSisoMulti” to the new name “DMCsisoM”. The comments in the source files and the documentation were corrected; the algorithm is unchanged.
 
 ## Limitations of the Implementation
 
