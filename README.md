@@ -424,5 +424,4 @@ The function and structures were renamed from “MTMpcSisoMulti” to the new na
 
 ## Related Libraries
 
-- **[DMCsiso](https://github.com/jozoh-plc/DMCsiso)** – Single-Instance SISO MPC library
 - **[MPCmimo](https://github.com/jozoh-plc/MPCmimo)** – Multi-Instance MIMO MPC library
