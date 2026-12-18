@@ -291,13 +291,21 @@ The complete program is `Main_motor.cpp` with `Variables_motor.var` (example fol
 
 On the real motor, subtract the tachometer offset from `ActValue` (or accept it as a small constant error). The falling edge (PWM → 0) of the real motor is not exponential (friction: the motor decelerates almost linearly and stops abruptly), the simplified model does not include it, and the output cannot decrease faster than the free run-out if PWM cannot be negative. Friction, the elastic coupling and the shaft misalignment were **not** simulated.
 
-<a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 70%;" alt="DC motor: closed-loop response" /></a> 
+<a href="docs/DCmotor_trace_brake.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor_trace_brake.png" style="width: 70%;" alt="Simulated DC motor: closed-loop response" /></a> 
 
 *Figure 4. DC motor in ArSim with a planned reference trajectory and a full-bridge drive (negative PWM brakes): reference* $w(t)$ *and output* $y(t)$ *(a), control input* $u(t)$ *(b). The reference steps 0 → 20000 at 1 s and 20000 → 0 at 4 s.*
 
 Settings: $P$ = 20, $M$ = 3, $R$ = 0.2, $Q$ = 0.5, $T_s$ = 10 ms, `OutMax` = 32767, `OutMin` = −32767, planned trajectory (`planned_trajectory` = TRUE).
 
 Results (ArSim trace): the output reaches 98 % of the step 80 ms after the reference step with 0.5 % overshoot. After the step down it falls below 2 % of the range in 80 ms (about 370 ms when the PWM cannot be negative), with a single undershoot of 0.5 %. The minimum control input is −13898, so the limit `OutMin` is not reached. The time axis of the figure is shifted so that the steps are at 1 s and 4 s (steady-state samples between the steps were removed).
+
+<a href="docs/DCmotor01_trace__real.png" target="_blank" rel="noopener noreferrer"><img src="docs/DCmotor01_trace__real.png" style="width: 70%;" alt="Real DC motor: closed-loop response" /></a> 
+
+*Figure 5. Real DC motor (tacho-generator feedback, full-bridge drive, negative PWM brakes) with a planned reference trajectory and the stand-still logic: reference* $w(t)$ *and output* $y(t)$ *(a), control input* $u(t)$ *(b). The reference steps 0 → 20000 at 1 s and 20000 → 0 at 4 s.*
+
+Settings: $P$ = 20, $M$ = 3, $R$ = 2, $Q$ = 0.5, $T_s$ = 10 ms, `OutMax` = 32767, `OutMin` = −32767, planned trajectory (`planned_trajectory` = TRUE), stand-still logic enabled (`Y_STOP` = 100, `Y_RUN` = 300, `N_STOP` = 10).
+
+Results (trace recorded on the real motor): because of the planned trajectory the controller starts to act 200 ms before the reference step. The output reaches 98 % of the step 60 ms after the reference step with 7.3 % overshoot and stays within ±2 % from 340 ms after the step. The maximum control input is 32572 (close to `OutMax`), the steady-state control input is about 24060 and the steady-state output noise is σ ≈ 39. After the step down the output falls below 2 % of the range in 170 ms with a single undershoot of 0.7 %. The minimum control input is −8536, so the limit `OutMin` is not reached. Braking is slower than the start-up (maximum slope −79100 versus +191700 units/s): the identical control effort (about 32600 in both directions) has roughly half the effect for negative PWM, an asymmetry that the linear model does not contain. At standstill the stand-still logic switches the output off 340 ms after the step down; from then on $u(t)$ = 0 (PWM off, no whistling at the PWM frequency) and $y(t)$ stays at the tacho offset of 4.0 ± 0.4. The time axis of the figure is shifted so that the steps are at 1 s and 4 s (steady-state samples between the steps were removed).
 
 ## Diagnostics and Error Codes
 
