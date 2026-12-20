@@ -79,8 +79,8 @@ VAR
 	a : REAL := 0.92563990;                    (* process model y(k+1) = a*y(k) + b*u(k): pole, Ts = 10 ms -> time constant about 130 ms *)
 	b : REAL := 0.07416763;                    (* process model: input coefficient, static gain b/(1-a) is about 1 *)
 	s : REAL := 0.0;                           (* auxiliary variable for building the step response *)
-    mpcSolverFail : BOOL;                      (* TRUE = constraint violation above the tolerance; practically never set with the default first solver *)
-    mpcSolverFailCount : UDINT;                (* number of cycles with mpcSolverFail = TRUE (expected 0 with the default solver) *)
+	mpcSolverFail : BOOL;                      (* TRUE = constraint violation above the tolerance; practically never set with the default first solver *)
+	mpcSolverFailCount : UDINT;                (* number of cycles with mpcSolverFail = TRUE (expected 0 with the default solver) *)
 	no_of_iteration : UDINT;                   (* number of solver iterations in the last cycle *)
 	mpcViolMax : LREAL;                        (* largest constraint violation so far *)
 END_VAR
