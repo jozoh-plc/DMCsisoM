@@ -48,7 +48,7 @@ Model Predictive Control (MPC) library implementing the **Dynamic Matrix Control
 1.  Click the green **Code** button above and select **Download ZIP**.
 2.  Extract the downloaded `DMCsisoM-main.zip` archive and rename the inner folder from `DMCsisoM-main` to **`DMCsisoM`**.
 3.  Open your project in **B&R Automation Studio 6**.
-4.  In the *Logical View*, right-click on **Libraries** and select **Import Library** (Existing Library).
+4.  In the *Logical View*, select the folder **Libraries** and double-click the item **Existing Library** (Import Library).
 
 [![ADD lib to the folder Libraries in AS6](docs/import_library.png)](docs/import_library.png)  
 *Adding the library - unzip and rename folder to DMCsisoM.*
