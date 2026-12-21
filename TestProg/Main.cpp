@@ -84,9 +84,10 @@ void _CYCLIC ProgramCyclic(void)
 	/* Simulated process: first-order system y(k+1) = a*y(k) + b*u(k) */
 	y = a * y + b * u;
 
-	/* Monitoring the quality of the QP solution: constraint violation after the Hildreth iteration */
-	#define VIOL_TOL 1e-3                      /* constraint violation tolerance - set according to the scale of u and y */
 
+	
+	/* DIAGNOSTICS: Monitoring the quality of the QP solution: constraint violation after a fallback QP solver iteration */
+	#define VIOL_TOL 1e-3                      /* constraint violation tolerance - set according to the scale of u and y */
 	mpcSolverFail = (mpc02.Internal.ConstrViol > VIOL_TOL);   /* BOOL: the iteration did not converge */
 	if (mpcSolverFail) {
 		mpcSolverFailCount++;                  /* UDINT: number of steps with a failure */
@@ -94,7 +95,6 @@ void _CYCLIC ProgramCyclic(void)
 	if (mpc02.Internal.ConstrViol > mpcViolMax) {
 		mpcViolMax = mpc02.Internal.ConstrViol;   /* LREAL: the largest violation so far */
 	}
-
 	no_of_iteration = mpc02.Internal.Iter;     /* UDINT: number of solver iterations in the last cycle */
 }
 
